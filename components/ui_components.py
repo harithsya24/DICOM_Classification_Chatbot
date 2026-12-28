@@ -57,7 +57,7 @@ class UIComponents:
             - Risk factor analysis
             - Next steps recommendations
             
-            ⚠️ **Important:** This is a screening tool only. Always consult healthcare professionals.
+            ⚠️ **Important:** Learning project only. Not for screening, diagnosis or any clinical use.
             """)
             
             with st.expander("📊 Dataset Information"):
@@ -66,17 +66,13 @@ class UIComponents:
                 - {Config.TOTAL_SCANS} CT scans
                 - {Config.TOTAL_NODULES} annotated nodules
                 - {Config.NUM_RADIOLOGISTS} expert radiologists
-                - 10-fold cross-validation
                 """)
             
             with st.expander("🎯 Model Performance"):
-                col1, col2 = st.columns(2)
-                with col1:
-                    st.metric("Accuracy", "92.3%")
-                    st.metric("Precision", "89.7%")
-                with col2:
-                    st.metric("Recall", "94.1%")
-                    st.metric("F1-Score", "91.8%")
+                st.write("""
+                The test result recorded in the training notebook is 50.4% accuracy
+                (AUC 0.504), which is no better than chance. Do not rely on this model.
+                """)
     
     @staticmethod
     def render_classification_result(classification, confidence):

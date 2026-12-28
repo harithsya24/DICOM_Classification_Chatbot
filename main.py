@@ -9,25 +9,6 @@ import os
 import pickle
 import tensorflow as tf
 from tensorflow.keras.models import load_model
-from tensorflow.keras.layers import Layer
-import numpy as np
-
-# Define custom layers used in the model
-class SpatialAttention3D(Layer):
-    """3D Spatial Attention Layer - Placeholder for loading"""
-    def __init__(self, **kwargs):
-        super(SpatialAttention3D, self).__init__(**kwargs)
-
-    def build(self, input_shape):
-        super(SpatialAttention3D, self).build(input_shape)
-
-    def call(self, inputs):
-        # For now, just return input unchanged to allow model loading
-        # TODO: Implement proper spatial attention mechanism
-        return inputs
-
-    def compute_output_shape(self, input_shape):
-        return input_shape
 
 # Import our custom modules
 from utils.data_processor import DataProcessor
@@ -75,7 +56,7 @@ async def startup_event():
         if not os.path.exists(model_path):
             raise FileNotFoundError(f"Model file not found: {model_path}")
 
-        model = load_model(model_path, custom_objects={'SpatialAttention3D': SpatialAttention3D})
+        model = load_model(model_path)
         print(f"✓ Loaded model from {model_path}")
 
         # Load preprocessing parameters
@@ -96,8 +77,8 @@ async def startup_event():
 
     except Exception as e:
         print(f"✗ Failed to load model: {e}")
-        print("⚠️ Running with mock predictions for testing")
-        model = None  # Will use mock predictions
+        print("⚠️ Predictions are disabled until a model is available")
+        model = None
         preprocessing_params = {
             'patch_size': 64,
             'min_bound': -1000.0,
@@ -109,7 +90,7 @@ async def startup_event():
 async def health_check():
     """Check API health and model status"""
     return HealthResponse(
-        status="healthy (mock predictions)" if model is None else "healthy",
+        status="model not available" if model is None else "healthy",
         model_loaded=model is not None,
         model_path=Config.MODEL_PATH
     )
@@ -125,6 +106,12 @@ async def predict_nodule(file: UploadFile = File(...)):
     Returns:
         Prediction results with classification and confidence
     """
+    if model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model not available. No prediction was made."
+        )
+
     try:
         # Validate file
         is_valid, message = DataProcessor.validate_file(file)
@@ -145,14 +132,7 @@ async def predict_nodule(file: UploadFile = File(...)):
             if error:
                 raise HTTPException(status_code=400, detail=error)
 
-            if model is not None:
-                # Make prediction using the loaded model
-                pred_proba = model.predict(patch, verbose=0)[0][0]
-            else:
-                # Mock prediction for testing when model fails to load
-                import numpy as np
-                pred_proba = np.random.uniform(0.1, 0.9)  # Random prediction between 0.1 and 0.9
-                print(f"⚠️ Using mock prediction: {pred_proba}")
+            pred_proba = model.predict(patch, verbose=0)[0][0]
 
             # Apply threshold
             pred_class = 1 if pred_proba >= Config.CONFIDENCE_THRESHOLD else 0
@@ -214,7 +194,7 @@ async def root():
 
 if __name__ == "__main__":
     uvicorn.run(
-        "api:app",
+        "main:app",
         host="0.0.0.0",
         port=8000,
         reload=True
